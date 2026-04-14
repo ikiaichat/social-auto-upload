@@ -490,7 +490,9 @@ class XiaoHongShuVideo(XiaoHongShuBaseUploader):
         await page.wait_for_url(XHS_PUBLISH_VIDEO_URL)
         await page.locator("div[class^='upload-content'] input[class='upload-input']").set_input_files(self.file_path)
 
+        upload_poll_count = 0
         while True:
+            upload_poll_count += 1
             try:
                 upload_input = await page.wait_for_selector('input.upload-input', timeout=3000)
                 preview_new = await upload_input.query_selector(
@@ -509,6 +511,11 @@ class XiaoHongShuVideo(XiaoHongShuBaseUploader):
                     xiaohongshu_logger.debug(_msg("🧍", "还没看到上传成功标识，小人继续等一会"))
                 else:
                     xiaohongshu_logger.debug(_msg("🧍", "还没拿到预览区域，小人继续等一会"))
+
+                if self.debug and upload_poll_count % 10 == 0:
+                    debug_path = f"/tmp/xhs-upload-debug-{upload_poll_count}.png"
+                    await page.screenshot(path=debug_path, full_page=True)
+                    xiaohongshu_logger.debug(_msg("📸", f"已保存上传阶段截图: {debug_path}"))
             except Exception as e:
                 xiaohongshu_logger.debug(_msg("😵", f"上传状态还没稳定下来，小人继续观察: {e}"))
             await asyncio.sleep(2)

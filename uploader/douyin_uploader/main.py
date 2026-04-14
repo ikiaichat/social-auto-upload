@@ -56,12 +56,14 @@ async def cookie_auth(account_file):
             context = await set_init_script(context)
             page = await context.new_page()
             await page.goto("https://creator.douyin.com/creator-micro/content/upload")
-            try:
-                await page.wait_for_url("https://creator.douyin.com/creator-micro/content/upload", timeout=5000)
-            except Exception:
+            await page.wait_for_timeout(5000)
+
+            # URL 有时会带查询参数；只要仍在上传页前缀即可
+            if not page.url.startswith("https://creator.douyin.com/creator-micro/content/upload"):
                 return False
 
-            if await page.get_by_text("手机号登录").count() or await page.get_by_text("扫码登录").count():
+            # 不用 count()，避免命中隐藏/模板节点导致误判
+            if await page.get_by_text("手机号登录").first.is_visible() or await page.get_by_text("扫码登录").first.is_visible():
                 return False
 
             return True
