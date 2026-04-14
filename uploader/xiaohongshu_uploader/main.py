@@ -499,17 +499,39 @@ class XiaoHongShuVideo(XiaoHongShuBaseUploader):
                     'xpath=following-sibling::div[contains(@class, "preview-new")]')
                 if preview_new:
                     stage_elements = await preview_new.query_selector_all('div.stage')
-                    upload_success = False
+                    stage_texts = []
                     for stage in stage_elements:
                         text_content = await page.evaluate('(element) => element.textContent', stage)
-                        if '上传成功' in text_content or '分辨率' in text_content:
-                            upload_success = True
-                            break
+                        stage_texts.append((text_content or "").strip())
+
+                    upload_success = any(
+                        ('上传成功' in text) or ('分辨率' in text)
+                        for text in stage_texts
+                    )
+                    upload_in_progress = any(
+                        any(keyword in text for keyword in ('上传中', '处理中', '转码中'))
+                        for text in stage_texts
+                    )
+
                     if upload_success:
                         xiaohongshu_logger.success(_msg("🥳", "视频已经传完啦"))
                         break
+
+                    title_ready = await page.locator('input[placeholder*="填写标题"]').first.count() > 0
+                    desc_ready = await page.locator('p[data-placeholder*="输入正文描述"]').first.count() > 0
+                    if title_ready and desc_ready and not upload_in_progress:
+                        xiaohongshu_logger.success(
+                            _msg("🥳", "未命中旧上传成功文案，但发布编辑区已就绪，继续填写信息")
+                        )
+                        break
+
                     xiaohongshu_logger.debug(_msg("🧍", "还没看到上传成功标识，小人继续等一会"))
                 else:
+                    title_ready = await page.locator('input[placeholder*="填写标题"]').first.count() > 0
+                    desc_ready = await page.locator('p[data-placeholder*="输入正文描述"]').first.count() > 0
+                    if title_ready and desc_ready:
+                        xiaohongshu_logger.success(_msg("🥳", "预览区域暂不可见，但发布编辑区已就绪，继续填写信息"))
+                        break
                     xiaohongshu_logger.debug(_msg("🧍", "还没拿到预览区域，小人继续等一会"))
 
                 if self.debug and upload_poll_count % 10 == 0:
